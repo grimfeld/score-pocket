@@ -39,7 +39,7 @@ function SettingsView() {
   const [playerNames, setPlayerNamesLocal] = useState<string[]>([])
   const [incrementStep, setIncrementStepLocal] = useState<number | ''>(settings.incrementStep)
   const [defaultScore, setDefaultScoreLocal] = useState<number | ''>(settings.defaultScore ?? 0)
-  const [showResetDialog, setShowResetDialog] = useState(false)
+  const [resetDialog, setResetDialog] = useState<'reset' | 'save-and-reset' | null>(null)
   const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
@@ -67,7 +67,11 @@ function SettingsView() {
     )
   }
 
-  const handleSave = () => {
+  const pendingDefaultScore =
+    typeof defaultScore === 'number' ? defaultScore : settings.defaultScore ?? 0
+
+  // Write the form's values to the store, without leaving the page
+  const applyChanges = () => {
     const playerCount = typeof numPlayers === 'number' ? numPlayers : settings.numPlayers
     const stepValue = typeof incrementStep === 'number' ? incrementStep : settings.incrementStep
     const defaultScoreValue = typeof defaultScore === 'number' ? defaultScore : settings.defaultScore ?? 0
@@ -89,13 +93,20 @@ function SettingsView() {
     if (JSON.stringify(playerNames) !== JSON.stringify(currentNames)) {
       setPlayerNames(playerNames)
     }
+  }
 
+  const handleSave = () => {
+    applyChanges()
     navigate({ to: '/' })
   }
 
   const handleReset = () => {
+    // Save first so the reset uses the new Default Score
+    if (resetDialog === 'save-and-reset') {
+      applyChanges()
+    }
     resetGame()
-    setShowResetDialog(false)
+    setResetDialog(null)
     navigate({ to: '/' })
   }
 
@@ -250,7 +261,7 @@ function SettingsView() {
           <Label>Game Actions</Label>
           <Button
             variant="destructive"
-            onClick={() => setShowResetDialog(true)}
+            onClick={() => setResetDialog('reset')}
             className="w-full"
           >
             Reset All Scores
@@ -265,22 +276,32 @@ function SettingsView() {
           <Button variant="outline" onClick={() => navigate({ to: '/' })}>
             Cancel
           </Button>
+          <Button variant="destructive" onClick={() => setResetDialog('save-and-reset')}>
+            Save &amp; Reset Scores
+          </Button>
           <Button onClick={handleSave}>Save Changes</Button>
         </div>
       </div>
 
       {/* Reset Confirmation Dialog */}
-      <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
+      <AlertDialog open={resetDialog !== null} onOpenChange={(open) => !open && setResetDialog(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reset All Scores?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {resetDialog === 'save-and-reset' ? 'Save & Reset All Scores?' : 'Reset All Scores?'}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will reset all player scores to {settings.defaultScore ?? 0}. This action cannot be undone.
+              {resetDialog === 'save-and-reset'
+                ? `This will save your changes and reset all player scores to ${pendingDefaultScore}.`
+                : `This will reset all player scores to ${settings.defaultScore ?? 0}.`}{' '}
+              This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleReset}>Reset</AlertDialogAction>
+            <AlertDialogAction onClick={handleReset}>
+              {resetDialog === 'save-and-reset' ? 'Save & Reset' : 'Reset'}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
